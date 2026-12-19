@@ -53,6 +53,26 @@ final class TeamBuddyWindowController: NSObject, WKNavigationDelegate, WKUIDeleg
                     if (!r.ok || !body.success) throw new Error(body.message || 'TeamBuddy 数据读取失败');
                     return body.data;
                 }
+                async function fetchTeamDailyQuota(teamID) {
+                    const members = new Set();
+                    let total;
+                    let spent = 0;
+                    for (let page = 1; ; page++) {
+                        const query = new URLSearchParams({ team_id: teamID, status: 'current', p: page, page_size: 100 });
+                        const data = await get('/api/team/members?' + query);
+                        total ??= data.total;
+                        if (!Number.isSafeInteger(total) || total <= 0 || data.total !== total ||
+                            !Array.isArray(data.items) || !data.items.length) return null;
+                        for (const { user_id, daily_used_quota } of data.items) {
+                            if (!Number.isSafeInteger(user_id) || members.has(user_id) ||
+                                !Number.isSafeInteger(daily_used_quota) || daily_used_quota < 0) return null;
+                            members.add(user_id);
+                            spent += daily_used_quota;
+                        }
+                        if (members.size >= total)
+                            return members.size === total && Number.isSafeInteger(spent) ? spent : null;
+                    }
+                }
                 const [quotas, status] = await Promise.all([
                     get('/api/team/my-quotas?page_size=100'), get('/api/status')
                 ]);
@@ -62,11 +82,16 @@ final class TeamBuddyWindowController: NSObject, WKNavigationDelegate, WKUIDeleg
                     if (!next.teams?.length) throw new Error('TeamBuddy 团队列表不完整');
                     teams.push(...next.teams);
                 }
-                const overviews = await Promise.all(teams.map(async team => ({
-                    team_id: team.team_id,
-                    data: team.team_status === 'active' && team.member_status === 'active'
-                        ? await get('/api/team/overview?team_id=' + encodeURIComponent(team.team_id)) : null
-                })));
+                const overviews = await Promise.all(teams.map(async team => {
+                    const id = team.team_id;
+                    if (team.team_status !== 'active' || team.member_status !== 'active')
+                        return { team_id: id, data: null };
+                    const [data, dailyQuota] = await Promise.all([
+                        get('/api/team/overview?team_id=' + encodeURIComponent(id)),
+                        fetchTeamDailyQuota(id).catch(() => null)
+                    ]);
+                    return { team_id: id, data, daily_used_quota: dailyQuota };
+                }));
                 return JSON.stringify({ quotas, overviews, current_user: {
                     id: auth.data.user.id,
                     username: auth.data.user.username,

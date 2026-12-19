@@ -221,6 +221,21 @@ struct MenuBarContentView: View {
                     .foregroundStyle(.secondary)
             }
 
+            let spent = snapshot.teamDailySpentCNY(for: team.id)
+            let budget = TeamBuddySnapshot.teamDailyBudgetCNY
+            HStack(alignment: .firstTextBaseline) {
+                Text("团队日消耗")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                let amount = spent.map { "¥" + $0.formatted(.number.precision(.fractionLength(2))) } ?? "--"
+                Text(amount + " / ¥" + budget.formatted())
+                    .font(.system(.subheadline, design: .monospaced).weight(.medium))
+            }
+            if let spent {
+                QuotaBar(ratio: spent / budget)
+            }
+
             if let resetAt = team.nextResetAt {
                 Text("下次重置 \(localizedResetTime(for: resetAt))")
                     .font(.caption2)
@@ -473,9 +488,9 @@ private struct FullRowDisclosureStyle: DisclosureGroupStyle {
 }
 
 private extension TeamBuddySnapshot.Team {
-    /// Prefer the limited period with the highest usage ratio; otherwise the first period.
     var primaryPersonalLimit: TeamBuddySnapshot.PeriodLimit? {
         guard let limits, !limits.isEmpty else { return nil }
+        if let daily = limits.first(where: { $0.period == "day" }) { return daily }
         let limited = limits.filter { $0.effective_mode == "limited" && $0.effective_quota > 0 }
         if let tightest = limited.max(by: {
             Double($0.shared_used) / Double($0.effective_quota)

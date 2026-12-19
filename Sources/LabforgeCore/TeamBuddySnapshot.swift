@@ -70,6 +70,16 @@ public struct TeamBuddySnapshot: Decodable, Sendable {
     public struct OverviewEntry: Decodable, Sendable {
         public let team_id: Int
         public let data: Overview?
+        public let daily_used_quota: Int?
+    }
+
+    public static let teamDailyBudgetCNY = 300.0
+
+    public func teamDailySpentCNY(for teamID: Int) -> Double? {
+        guard let entry = overviews.first(where: { $0.team_id == teamID }),
+              let spent = entry.daily_used_quota ?? entry.data?.daily_limit?.spent, spent >= 0,
+              let rate = currency.usd_exchange_rate, rate.isFinite, rate > 0 else { return nil }
+        return Double(spent) / currency.quota_per_unit * rate
     }
 
     public struct Overview: Decodable, Sendable {
