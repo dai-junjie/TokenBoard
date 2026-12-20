@@ -85,6 +85,7 @@ public struct TeamBuddySnapshot: Decodable, Sendable {
     public struct Overview: Decodable, Sendable {
         public let daily_limit: DailyLimit?
         public let member_usage: [MemberUsage]?
+        public let daily_members: [MemberUsage]?
         public let team_period_states: [TeamPeriodState]?
 
         public var teamDailyStatus: String? {
@@ -107,13 +108,15 @@ public struct TeamBuddySnapshot: Decodable, Sendable {
         }
 
         private var rankedMembers: [RankedMember] {
-            let members = (member_usage ?? []).sorted {
-                $0.consumed_quota == $1.consumed_quota
-                    ? $0.user_id < $1.user_id : $0.consumed_quota > $1.consumed_quota
+            let members = (daily_members ?? member_usage ?? []).sorted {
+                $0.sortAmount == $1.sortAmount ? $0.user_id < $1.user_id : $0.sortAmount > $1.sortAmount
             }
-            return members.map { member in
-                RankedMember(rank: members.firstIndex { $0.consumed_quota == member.consumed_quota }! + 1,
-                             member: member)
+            var rank = 0
+            return members.enumerated().map { index, member in
+                if index == 0 || members[index - 1].sortAmount != member.sortAmount {
+                    rank = index + 1
+                }
+                return RankedMember(rank: rank, member: member)
             }
         }
     }
@@ -127,7 +130,12 @@ public struct TeamBuddySnapshot: Decodable, Sendable {
         public let user_id: Int
         public let username: String
         public let display_name: String?
-        public let consumed_quota: Int
+        public let consumed_quota: Int?
+        public let daily_used_quota: Int?
+        public let week: Int?
+        public let month: Int?
+        public let total_used_quota: Int?
+        fileprivate var sortAmount: Int { daily_used_quota ?? consumed_quota ?? 0 }
         public var name: String { display_name.flatMap { $0.isEmpty ? nil : $0 } ?? username }
     }
 

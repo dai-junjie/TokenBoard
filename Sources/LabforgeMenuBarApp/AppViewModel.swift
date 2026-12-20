@@ -17,13 +17,17 @@ final class AppViewModel: ObservableObject {
     @Published var isRefreshingTeamBuddy = false
     @Published var teamBuddyNeedsLogin = false
     @Published var micuDetailsExpanded = false
-    @Published var expandedTeamDetails: Set<Int> = []
-    @Published var expandedTeamRankings: Set<Int> = []
+    @Published var teamRankingOverrides: [Int: Bool] = [:]
+    @Published var expandMicuByDefault = UserDefaults.standard.bool(forKey: "expandMicuByDefault") {
+        didSet { UserDefaults.standard.set(expandMicuByDefault, forKey: "expandMicuByDefault") }
+    }
+    @Published var expandRankingsByDefault = UserDefaults.standard.object(forKey: "expandRankingsByDefault") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(expandRankingsByDefault, forKey: "expandRankingsByDefault") }
+    }
 
     func resetMenuDisclosureState() {
-        micuDetailsExpanded = false
-        expandedTeamDetails.removeAll()
-        expandedTeamRankings.removeAll()
+        micuDetailsExpanded = expandMicuByDefault
+        teamRankingOverrides.removeAll()
     }
 
     private let autoRefreshScheduler: AutoRefreshScheduler

@@ -53,8 +53,15 @@ final class TeamBuddyWindowController: NSObject, WKNavigationDelegate, WKUIDeleg
                     if (!r.ok || !body.success) throw new Error(body.message || 'TeamBuddy 数据读取失败');
                     return body.data;
                 }
-                async function fetchTeamDailyQuota(teamID) {
-                    const members = new Set();
+                function periodUsage(limits, period) {
+                    const limit = limits?.find(item => item.period === period);
+                    if (!Number.isSafeInteger(limit?.shared_used)) return null;
+                    // TeamBuddy excludes temporary grants in the member table.
+                    const used = limit.shared_used - (limit.grant_used ?? 0);
+                    return Number.isSafeInteger(used) && used >= 0 ? used : null;
+                }
+                async function fetchTeamUsage(teamID) {
+                    const members = new Map();
                     let total;
                     let spent = 0;
                     for (let page = 1; ; page++) {
@@ -63,14 +70,21 @@ final class TeamBuddyWindowController: NSObject, WKNavigationDelegate, WKUIDeleg
                         total ??= data.total;
                         if (!Number.isSafeInteger(total) || total <= 0 || data.total !== total ||
                             !Array.isArray(data.items) || !data.items.length) return null;
-                        for (const { user_id, daily_used_quota } of data.items) {
+                        for (const member of data.items) {
+                            const { user_id, daily_used_quota, limits } = member;
                             if (!Number.isSafeInteger(user_id) || members.has(user_id) ||
                                 !Number.isSafeInteger(daily_used_quota) || daily_used_quota < 0) return null;
-                            members.add(user_id);
+                            members.set(user_id, {
+                                user_id, username: member.username ?? String(user_id), display_name: member.display_name,
+                                daily_used_quota, week: periodUsage(limits, 'week'), month: periodUsage(limits, 'month'),
+                                total_used_quota: member.total_used_quota
+                            });
                             spent += daily_used_quota;
                         }
-                        if (members.size >= total)
-                            return members.size === total && Number.isSafeInteger(spent) ? spent : null;
+                        if (members.size >= total) {
+                            if (members.size !== total || !Number.isSafeInteger(spent)) return null;
+                            return { spent, rows: Array.from(members.values()) };
+                        }
                     }
                 }
                 const [quotas, status] = await Promise.all([
@@ -86,11 +100,12 @@ final class TeamBuddyWindowController: NSObject, WKNavigationDelegate, WKUIDeleg
                     const id = team.team_id;
                     if (team.team_status !== 'active' || team.member_status !== 'active')
                         return { team_id: id, data: null };
-                    const [data, dailyQuota] = await Promise.all([
+                    const [data, usage] = await Promise.all([
                         get('/api/team/overview?team_id=' + encodeURIComponent(id)),
-                        fetchTeamDailyQuota(id).catch(() => null)
+                        fetchTeamUsage(id).catch(() => null)
                     ]);
-                    return { team_id: id, data, daily_used_quota: dailyQuota };
+                    if (usage && data) data.daily_members = usage.rows;
+                    return { team_id: id, data, daily_used_quota: usage?.spent };
                 }));
                 return JSON.stringify({ quotas, overviews, current_user: {
                     id: auth.data.user.id,

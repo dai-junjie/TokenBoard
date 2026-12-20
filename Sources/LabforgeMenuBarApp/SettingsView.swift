@@ -11,6 +11,14 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                Text("打开菜单时默认展开").font(.headline)
+                VStack(spacing: 6) {
+                    Toggle("米醋更多消耗数据", isOn: $viewModel.expandMicuByDefault)
+                    Toggle("团队消耗榜", isOn: $viewModel.expandRankingsByDefault)
+                }
+                .toggleStyle(.switch)
+                Divider()
+
                 Text("TeamBuddy").font(.headline)
                 Text("首次通过网页登录，完成后关闭窗口；额度会直接显示在菜单栏。")
                     .font(.caption)

@@ -161,13 +161,11 @@ struct MenuBarContentView: View {
             if team.isActive {
                 personalPrimary(team: team, snapshot: snapshot)
 
-                DisclosureGroup(isExpanded: detailBinding(for: team.id)) {
-                    personalDetails(team: team, snapshot: snapshot)
-                        .padding(.top, 4)
-                } label: {
-                    Text("周 / 月与其它")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if let temporary = team.temporaryRemaining, temporary > 0 {
+                    metricRow("剩余临时额度", snapshot.formatted(temporary))
+                }
+                if team.reserved_quota > 0 {
+                    metricRow("成员专用额度", snapshot.formatted(team.reserved_quota))
                 }
 
                 if let overview = snapshot.overviews.first(where: { $0.team_id == team.id })?.data {
@@ -247,26 +245,6 @@ struct MenuBarContentView: View {
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func personalDetails(team: TeamBuddySnapshot.Team, snapshot: TeamBuddySnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let limits = team.limits {
-                ForEach(limits.filter { $0.id != team.primaryPersonalLimit?.id }) { limit in
-                    metricRow("个人\(limit.periodName)", usedQuotaLabel(limit: limit, snapshot: snapshot))
-                }
-            }
-            if let temporary = team.temporaryRemaining, temporary > 0 {
-                metricRow("剩余临时额度", snapshot.formatted(temporary))
-            }
-            if team.reserved_quota > 0 {
-                metricRow("成员专用额度", snapshot.formatted(team.reserved_quota))
-            }
-            metricRow("本周期消耗", snapshot.formatted(team.team_borne_quota))
-            Text("个人限额按共享消耗计算；专用额度单独计算。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-    }
-
     private func usedQuotaLabel(limit: TeamBuddySnapshot.PeriodLimit, snapshot: TeamBuddySnapshot) -> String {
         let used = snapshot.formatted(limit.shared_used)
         switch limit.effective_mode {
@@ -279,32 +257,33 @@ struct MenuBarContentView: View {
     private func teamRankings(team: TeamBuddySnapshot.Team, overview: TeamBuddySnapshot.Overview, snapshot: TeamBuddySnapshot) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             DisclosureGroup(isExpanded: rankingBinding(for: team.id)) {
-                if overview.rankings.isEmpty {
-                    Text("暂无可见排名数据")
+                let leaders = overview.rankings
+                if overview.daily_members == nil || leaders.isEmpty {
+                    Text("暂无可见的每日消耗数据")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(overview.rankings) { entry in
-                        let isCurrentUser = entry.member.user_id == snapshot.current_user?.id
-                        rankingRow(
-                            rank: "#\(entry.rank)",
-                            name: entry.member.name,
-                            amount: snapshot.formatted(entry.member.consumed_quota),
-                            isCurrentUser: isCurrentUser
-                        )
+                    VStack(spacing: 3) {
+                        HStack(spacing: 4) {
+                            Text("成员").frame(maxWidth: .infinity, alignment: .leading)
+                            dailyCell("日消耗")
+                            Text("周消耗").frame(width: 56, alignment: .trailing)
+                            Text("月消耗").frame(width: 56, alignment: .trailing)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                        ForEach(leaders) { entry in
+                            rankingRow(entry, snapshot: snapshot)
+                        }
+                        if let user = snapshot.current_user,
+                           !leaders.contains(where: { $0.id == user.id }),
+                           let own = overview.rank(for: user.id) {
+                            Divider()
+                            rankingRow(own, snapshot: snapshot)
+                        }
                     }
-                    if let user = snapshot.current_user,
-                       !overview.rankings.contains(where: { $0.member.user_id == user.id }) {
-                        let currentUser = overview.rank(for: user.id)
-                        rankingRow(
-                            rank: currentUser.map { "#\($0.rank)" } ?? "",
-                            name: currentUser?.member.name ?? user.name,
-                            amount: (currentUser?.member.consumed_quota ?? team.consumed_quota ?? team.base_used_quota)
-                                .map(snapshot.formatted) ?? "--",
-                            isCurrentUser: true
-                        )
-                    }
-                    Text("本周期 · 按总消耗排序 · 前 5 名")
+                    Text("按日消耗排序 · 前 5 名")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -336,21 +315,38 @@ struct MenuBarContentView: View {
         }
     }
 
-    private func rankingRow(rank: String, name: String, amount: String, isCurrentUser: Bool) -> some View {
-        HStack(spacing: 8) {
-            Text(rank)
-                .font(.system(.caption, design: .monospaced).weight(.semibold))
+    private func dailyCell(_ value: String) -> some View {
+        Text(value)
+            .fontWeight(.semibold)
+            .foregroundStyle(Color.accentColor)
+            .frame(width: 46, alignment: .center)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 3)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+    }
+
+    private func rankingRow(_ entry: TeamBuddySnapshot.RankedMember, snapshot: TeamBuddySnapshot) -> some View {
+        let member = entry.member
+        let isCurrentUser = entry.id == snapshot.current_user?.id
+        return HStack(spacing: 4) {
+            Text("#\(entry.rank)")
+                .fontWeight(.semibold)
                 .frame(width: 28, alignment: .leading)
-            memberName(name, isCurrentUser: isCurrentUser)
-            Spacer()
-            Text(amount)
-                .font(.system(.caption, design: .monospaced))
+            memberName(member.name, isCurrentUser: isCurrentUser)
+                .help(member.total_used_quota.map { "团队内累计消耗 " + snapshot.formatted($0) } ?? member.name)
+            dailyCell(member.daily_used_quota.map(snapshot.formatted) ?? "--")
+            Text(member.week.map(snapshot.formatted) ?? "--")
                 .foregroundStyle(.secondary)
+                .frame(width: 56, alignment: .trailing)
+            Text(member.month.map(snapshot.formatted) ?? "--")
+                .foregroundStyle(.secondary)
+                .frame(width: 56, alignment: .trailing)
         }
-        .padding(.vertical, 3)
-        .padding(.horizontal, 6)
-        .background(isCurrentUser ? Color.accentColor.opacity(0.10) : .clear,
-                    in: RoundedRectangle(cornerRadius: 6))
+        .font(.caption.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .padding(.vertical, 2)
+        .padding(.horizontal, 4)
         .overlay {
             RoundedRectangle(cornerRadius: 6)
                 .stroke(isCurrentUser ? Color.accentColor.opacity(0.45) : .clear, lineWidth: 1)
@@ -388,23 +384,10 @@ struct MenuBarContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func detailBinding(for teamID: Int) -> Binding<Bool> {
-        Binding(
-            get: { viewModel.expandedTeamDetails.contains(teamID) },
-            set: { expanded in
-                if expanded { viewModel.expandedTeamDetails.insert(teamID) }
-                else { viewModel.expandedTeamDetails.remove(teamID) }
-            }
-        )
-    }
-
     private func rankingBinding(for teamID: Int) -> Binding<Bool> {
         Binding(
-            get: { viewModel.expandedTeamRankings.contains(teamID) },
-            set: { expanded in
-                if expanded { viewModel.expandedTeamRankings.insert(teamID) }
-                else { viewModel.expandedTeamRankings.remove(teamID) }
-            }
+            get: { viewModel.teamRankingOverrides[teamID] ?? viewModel.expandRankingsByDefault },
+            set: { viewModel.teamRankingOverrides[teamID] = $0 }
         )
     }
 
