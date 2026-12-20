@@ -3,7 +3,16 @@ import SwiftUI
 import LabforgeCore
 
 struct MenuBarContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: AppViewModel
+
+    private var rankingHighlight: Color {
+        colorScheme == .dark ? Color(red: 0.87, green: 0.94, blue: 1) : .accentColor
+    }
+
+    private var rankingBackground: Color {
+        colorScheme == .dark ? Color(red: 0.12, green: 0.26, blue: 0.43) : .accentColor.opacity(0.12)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -318,11 +327,11 @@ struct MenuBarContentView: View {
     private func dailyCell(_ value: String) -> some View {
         Text(value)
             .fontWeight(.semibold)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(rankingHighlight)
             .frame(width: 46, alignment: .center)
             .padding(.horizontal, 5)
             .padding(.vertical, 3)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+            .background(rankingBackground, in: RoundedRectangle(cornerRadius: 5))
     }
 
     private func rankingRow(_ entry: TeamBuddySnapshot.RankedMember, snapshot: TeamBuddySnapshot) -> some View {
@@ -349,7 +358,7 @@ struct MenuBarContentView: View {
         .padding(.horizontal, 4)
         .overlay {
             RoundedRectangle(cornerRadius: 6)
-                .stroke(isCurrentUser ? Color.accentColor.opacity(0.45) : .clear, lineWidth: 1)
+                .stroke(isCurrentUser ? rankingHighlight.opacity(0.65) : .clear, lineWidth: 1)
         }
     }
 
@@ -378,7 +387,10 @@ struct MenuBarContentView: View {
             if isCurrentUser {
                 Text("我")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(rankingHighlight)
+                    .padding(.horizontal, colorScheme == .dark ? 3 : 0)
+                    .padding(.vertical, colorScheme == .dark ? 1 : 0)
+                    .background(colorScheme == .dark ? rankingBackground : .clear, in: RoundedRectangle(cornerRadius: 3))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
