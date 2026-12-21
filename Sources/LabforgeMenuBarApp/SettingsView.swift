@@ -2,11 +2,15 @@ import AppKit
 import SwiftUI
 import LabforgeCore
 
+// Use the property wrapper directly: the macOS 27 CLT SDK also exposes a
+// same-named macro, but Command Line Tools do not ship its plugin.
+private typealias ViewState<Value> = SwiftUI.State<Value>
+
 struct SettingsView: View {
     @ObservedObject var viewModel: AppViewModel
-    @State private var micuAccountName = ""
-    @State private var micuUsername = ""
-    @State private var micuPassword = ""
+    @ViewState private var micuAccountName = ""
+    @ViewState private var micuUsername = ""
+    @ViewState private var micuPassword = ""
 
     var body: some View {
         ScrollView {
@@ -77,8 +81,8 @@ struct SettingsView: View {
 private struct MicuAccountSettingsRow: View {
     let account: MicuAccount
     @ObservedObject var viewModel: AppViewModel
-    @State private var name = ""
-    @State private var confirmsRemoval = false
+    @ViewState private var name = ""
+    @ViewState private var confirmsRemoval = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
