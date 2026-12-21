@@ -1,6 +1,13 @@
 // swift-tools-version: 6.0
 
+import Foundation
 import PackageDescription
+
+let teamBuddyOnly = ProcessInfo.processInfo.environment["TOKENBOARD_EDITION"] == "teambuddy"
+let micuCoreSources = [
+    "MicuAccountStore.swift", "MicuClient.swift", "MicuCredentialsStore.swift",
+    "MicuSnapshot.swift", "MicuWebLogin.swift", "MicuWebSession.swift"
+]
 
 let package = Package(
     name: "LabforgeMenuBar",
@@ -8,7 +15,6 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "MicuVerify", targets: ["MicuVerify"]),
         .library(
             name: "LabforgeCore",
             targets: ["LabforgeCore"]
@@ -25,17 +31,20 @@ let package = Package(
             name: "LabforgeLiveCheck",
             targets: ["LabforgeLiveCheck"]
         )
-    ],
+    ] + (teamBuddyOnly ? [] : [
+        .executable(name: "MicuVerify", targets: ["MicuVerify"])
+    ]),
     targets: [
-        .executableTarget(name: "MicuOAuthVerify", dependencies: ["LabforgeCore"]),
-        .executableTarget(name: "MicuVerify", dependencies: ["LabforgeCore"]),
         .target(
             name: "LabforgeCore",
             exclude: ["DefaultLabforgeCredentials.swift", "DefaultLabforgeCredentials.swift.example"]
+                + (teamBuddyOnly ? micuCoreSources : [])
         ),
         .executableTarget(
             name: "LabforgeMenuBarApp",
-            dependencies: ["LabforgeCore"]
+            dependencies: ["LabforgeCore"],
+            exclude: teamBuddyOnly ? ["MicuLoginWindowController.swift"] : [],
+            swiftSettings: teamBuddyOnly ? [] : [.define("TOKENBOARD_MICU")]
         ),
         .executableTarget(
             name: "LabforgeVerify",
@@ -45,5 +54,8 @@ let package = Package(
             name: "LabforgeLiveCheck",
             dependencies: ["LabforgeCore"]
         )
-    ]
+    ] + (teamBuddyOnly ? [] : [
+        .executableTarget(name: "MicuOAuthVerify", dependencies: ["LabforgeCore"]),
+        .executableTarget(name: "MicuVerify", dependencies: ["LabforgeCore"])
+    ])
 )

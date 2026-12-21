@@ -25,16 +25,15 @@ final class SettingsWindowController {
         let contentView = SettingsView(viewModel: viewModel)
         let hostingController = NSHostingController(rootView: contentView)
 
-        let contentRect = NSRect(x: 0, y: 0, width: 440, height: 580)
-
-
+        let size = hostingController.view.fittingSize
         let window = NSWindow(
-            contentRect: contentRect,
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
-        window.title = "TokenBoard 设置"
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "TokenBoard"
+        window.title = "\(appName) 设置"
 
         window.contentViewController = hostingController
         window.isReleasedWhenClosed = false

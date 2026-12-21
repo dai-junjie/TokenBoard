@@ -1,6 +1,7 @@
 import Foundation
 import LabforgeCore
 
+#if TOKENBOARD_MICU
 struct MicuAccountState: Identifiable {
     var account: MicuAccount
     var snapshot: MicuSnapshot?
@@ -9,6 +10,7 @@ struct MicuAccountState: Identifiable {
     var refreshFailed = false
     var id: UUID { account.id }
 }
+#endif
 
 @MainActor
 final class AppViewModel: ObservableObject {
@@ -16,22 +18,27 @@ final class AppViewModel: ObservableObject {
     @Published var teamBuddyStatus = "正在读取 TeamBuddy……"
     @Published var isRefreshingTeamBuddy = false
     @Published var teamBuddyNeedsLogin = false
-    @Published var micuDetailsExpanded = false
     @Published var teamRankingOverrides: [Int: Bool] = [:]
+    #if TOKENBOARD_MICU
+    @Published var micuDetailsExpanded = false
     @Published var expandMicuByDefault = UserDefaults.standard.bool(forKey: "expandMicuByDefault") {
         didSet { UserDefaults.standard.set(expandMicuByDefault, forKey: "expandMicuByDefault") }
     }
+    #endif
     @Published var expandRankingsByDefault = UserDefaults.standard.object(forKey: "expandRankingsByDefault") as? Bool ?? true {
         didSet { UserDefaults.standard.set(expandRankingsByDefault, forKey: "expandRankingsByDefault") }
     }
 
     func resetMenuDisclosureState() {
+        #if TOKENBOARD_MICU
         micuDetailsExpanded = expandMicuByDefault
+        #endif
         teamRankingOverrides.removeAll()
     }
 
     private let autoRefreshScheduler: AutoRefreshScheduler
     private let loginItemService: LoginItemService
+    #if TOKENBOARD_MICU
     @Published var micuAccounts: [MicuAccountState] = []
     @Published var micuStatus = "请添加米醋账号"
     @Published var isAddingMicuAccount = false
@@ -39,6 +46,15 @@ final class AppViewModel: ObservableObject {
     private let micuAccountStore = MicuAccountStore()
     private var micuClients: [UUID: MicuClient] = [:]
     private var micuAccountsLoaded = false
+    #endif
+
+    var isRefreshing: Bool {
+        #if TOKENBOARD_MICU
+        isRefreshingTeamBuddy || isRefreshingMicu
+        #else
+        isRefreshingTeamBuddy
+        #endif
+    }
 
     private var hasStarted = false
 
@@ -73,9 +89,13 @@ final class AppViewModel: ObservableObject {
     }
 
     func refreshAll() async {
+        #if TOKENBOARD_MICU
         async let micu: () = refreshMicu()
         await refreshTeamBuddy()
         await micu
+        #else
+        await refreshTeamBuddy()
+        #endif
     }
 
     func refreshTeamBuddy() async {
@@ -98,6 +118,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
+    #if TOKENBOARD_MICU
     private func loadMicuAccounts() throws {
         guard !micuAccountsLoaded else { return }
         micuAccounts = try micuAccountStore.loadOrMigrateLegacy().map { MicuAccountState(account: $0) }
@@ -239,4 +260,5 @@ final class AppViewModel: ObservableObject {
         }
         return " \(Int(elapsed / 3_600)) 小时前"
     }
+    #endif
 }

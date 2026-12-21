@@ -16,8 +16,10 @@ struct MenuBarContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            #if TOKENBOARD_MICU
             micuSection
             Divider()
+            #endif
             teamBuddySection
             Divider()
             footerActions
@@ -27,6 +29,7 @@ struct MenuBarContentView: View {
         .disclosureGroupStyle(FullRowDisclosureStyle())
     }
 
+    #if TOKENBOARD_MICU
     // MARK: - Micu
 
     private var micuSection: some View {
@@ -119,6 +122,8 @@ struct MenuBarContentView: View {
             .minimumScaleFactor(0.7)
             .gridColumnAlignment(.trailing)
     }
+
+    #endif
 
     // MARK: - TeamBuddy
 
@@ -410,13 +415,13 @@ struct MenuBarContentView: View {
             Button {
                 Task { await viewModel.refreshAll() }
             } label: {
-                if viewModel.isRefreshingMicu || viewModel.isRefreshingTeamBuddy {
+                if viewModel.isRefreshing {
                     Label("刷新中…", systemImage: "arrow.triangle.2.circlepath")
                 } else {
                     Label("立即刷新", systemImage: "arrow.clockwise")
                 }
             }
-            .disabled(viewModel.isRefreshingMicu || viewModel.isRefreshingTeamBuddy)
+            .disabled(viewModel.isRefreshing)
 
             Button("设置") {
                 SettingsWindowController.shared.show(viewModel: viewModel)

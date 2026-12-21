@@ -2,6 +2,17 @@
 
 给自己用的 macOS 菜单栏额度看板。点击菜单栏的闪电图标，直接查看 TeamBuddy 个人及团队额度，以及多个米醋 API 账号的消耗和余额。
 
+## 下载
+
+在 [GitHub Releases](https://github.com/dai-junjie/TokenBoard/releases/latest) 选择版本。两个版本都支持 macOS 14 及以上、Apple Silicon 和 Intel。
+
+| 安装包 | 功能 |
+| --- | --- |
+| `TokenBoard-TeamBuddy.dmg` | 仅 TeamBuddy：登录、额度、团队消耗榜；不含米醋功能 |
+| `TokenBoard.dmg` | 完整版：TeamBuddy 和米醋 API 多账号 |
+
+两个应用可同时安装。TeamBuddy 版有独立的应用标识，首次使用需在该版本中登录 TeamBuddy。下文的米醋功能仅适用于完整版。
+
 ## TeamBuddy（原 Labforge）
 
 菜单栏按各团队展示个人日、周、月的共享消耗及有效限额、本周期消耗、剩余临时额度、成员专用额度和最近一次限额重置时间。临时额度在多个周期中重复返回时只展示一次；团队总限额仅在接口提供时展示。金额按新站的货币配置换算；不限额显示“不限额”，未登录或读取失败时不会显示虚假零值。TeamBuddy 以各团队的重置时间为准，不能把“本周期”当作北京时间零点起的今日消耗。
@@ -55,7 +66,7 @@ swift build
 swift run LabforgeVerify
 swift run MicuVerify
 swift run MicuOAuthVerify
-./scripts/build_dmg.sh
+./scripts/build_all.sh
 ```
 
-发布产物：`dist/TokenBoard.dmg`，内含 `TokenBoard.app`。旧 Key 池的本地数据和旧版本安装包不会自动删除；应用不会再读取或应用其中的 Key。
+`build_all.sh` 同时产出 `dist/TokenBoard.dmg` 和 `dist/TokenBoard-TeamBuddy.dmg`。只构建完整版可运行 `./scripts/build_dmg.sh`；只构建 TeamBuddy 版可运行 `TOKENBOARD_EDITION=teambuddy ./scripts/build_dmg.sh`。旧 Key 池的本地数据和旧版本安装包不会自动删除；应用不会再读取或应用其中的 Key。

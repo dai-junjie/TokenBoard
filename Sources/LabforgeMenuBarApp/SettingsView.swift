@@ -2,22 +2,28 @@ import AppKit
 import SwiftUI
 import LabforgeCore
 
+#if TOKENBOARD_MICU
 // Use the property wrapper directly: the macOS 27 CLT SDK also exposes a
 // same-named macro, but Command Line Tools do not ship its plugin.
 private typealias ViewState<Value> = SwiftUI.State<Value>
+#endif
 
 struct SettingsView: View {
     @ObservedObject var viewModel: AppViewModel
+    #if TOKENBOARD_MICU
     @ViewState private var micuAccountName = ""
     @ViewState private var micuUsername = ""
     @ViewState private var micuPassword = ""
+    #endif
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("打开菜单时默认展开").font(.headline)
                 VStack(spacing: 6) {
+                    #if TOKENBOARD_MICU
                     Toggle("米醋更多消耗数据", isOn: $viewModel.expandMicuByDefault)
+                    #endif
                     Toggle("团队消耗榜", isOn: $viewModel.expandRankingsByDefault)
                 }
                 .toggleStyle(.switch)
@@ -41,6 +47,7 @@ struct SettingsView: View {
                     NSPasteboard.general.setString(TeamBuddyEndpoints.apiBaseURL.absoluteString, forType: .string)
                 }
 
+                #if TOKENBOARD_MICU
                 Divider()
                 Text("米醋账号").font(.headline)
                 ForEach(viewModel.micuAccounts) { state in
@@ -69,15 +76,21 @@ struct SettingsView: View {
                 Text(viewModel.micuStatus)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                #endif
             }
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
+        #if TOKENBOARD_MICU
         .frame(width: 420, height: 560)
+        #else
+        .frame(width: 420, height: 230)
+        #endif
     }
 }
 
+#if TOKENBOARD_MICU
 private struct MicuAccountSettingsRow: View {
     let account: MicuAccount
     @ObservedObject var viewModel: AppViewModel
@@ -104,3 +117,4 @@ private struct MicuAccountSettingsRow: View {
         }
     }
 }
+#endif
